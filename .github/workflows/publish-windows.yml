@@ -1,0 +1,132 @@
+name: Build and publish Windows
+
+on:
+  pull_request:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing version tag to publish (leave empty to build only)
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: ${{ !github.event.deleted }}
+    runs-on: windows-2025
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Check version tag
+        id: version
+        env:
+          VERSION_TAG: ${{ inputs.version || (github.ref_type == 'tag' && github.event_name == 'push' && github.ref_name) || '' }}
+        run: |
+          if ($env:VERSION_TAG) {
+            if ($env:VERSION_TAG -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*)?$') {
+              throw 'Expected a version tag such as v0.1.0 or v0.1.0-rc.1.'
+            }
+            "tag=$env:VERSION_TAG" >> $env:GITHUB_OUTPUT
+            "ref=refs/tags/$env:VERSION_TAG" >> $env:GITHUB_OUTPUT
+          }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.version.outputs.ref || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Test Go code
+        run: go test -mod=readonly ./...
+      - name: Download WebView2 SDK and NSIS
+        run: |
+          $packages = @(
+            @{
+              Name = 'webview2-sdk'
+              Url = 'https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4370.26/microsoft.web.webview2.1.0.4370.26.nupkg'
+              Sha256 = '1C0DACAC84B70109B3FD42F90C53A0BA942ABC3A87590D7A4E0CCD86E4A06CF4'
+            },
+            @{
+              Name = 'nsis'
+              Url = 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip'
+              Sha256 = 'BA63DFFC4410EE89193E1CB5A41989991BD77C61068DA17E3156D136B7B0B3D8'
+            }
+          )
+          foreach ($package in $packages) {
+            $destination = Join-Path $env:RUNNER_TEMP $package.Name
+            $archive = "$destination.zip"
+            Invoke-WebRequest -Uri $package.Url -UserAgent 'LanCam release check' -OutFile $archive -MaximumRetryCount 2 -RetryIntervalSec 3
+            if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $package.Sha256) {
+              throw "SHA-256 mismatch for $($package.Name)."
+            }
+            Expand-Archive -LiteralPath $archive -DestinationPath $destination
+          }
+      - name: Build Windows x64 packages
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $visualStudio = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$visualStudio) { throw 'Visual Studio with the MSVC x64 tools was not found.' }
+          $env:LANCAM_VSDEVCMD = Join-Path $visualStudio 'Common7\Tools\VsDevCmd.bat'
+          $env:LANCAM_WEBVIEW2_SDK = Join-Path $env:RUNNER_TEMP 'webview2-sdk'
+          $env:LANCAM_MAKENSIS = Join-Path $env:RUNNER_TEMP 'nsis\nsis-3.13\makensis.exe'
+          $buildCommand = Join-Path $env:RUNNER_TEMP 'build-lancam.cmd'
+          @'
+          @echo off
+          call "%LANCAM_VSDEVCMD%" -arch=x64 -host_arch=x64 || exit /b 1
+          pwsh -NoProfile -File "%GITHUB_WORKSPACE%\Build.ps1" -WebView2Sdk "%LANCAM_WEBVIEW2_SDK%" -MakeNsis "%LANCAM_MAKENSIS%"
+          '@ | Set-Content -LiteralPath $buildCommand -Encoding ascii
+          & cmd.exe /d /c $buildCommand
+          if ($LASTEXITCODE -ne 0) { throw "Windows build failed ($LASTEXITCODE)." }
+      - name: Generate release checksums
+        run: |
+          $files = 'LanCam-Windows-x64-Portable.zip', 'LanCam-Windows-x64-Setup.exe'
+          $checksums = foreach ($name in $files) {
+            $hash = (Get-FileHash -LiteralPath (Join-Path 'dist' $name) -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $name"
+          }
+          [System.IO.File]::WriteAllText((Join-Path $PWD 'dist/SHA256SUMS.txt'), ($checksums -join "`n") + "`n")
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: LanCam-Windows-x64
+          path: |
+            dist/LanCam-Windows-x64-Portable.zip
+            dist/LanCam-Windows-x64-Setup.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: build
+    if: ${{ needs.build.outputs.version != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: windows-release-${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: LanCam-Windows-x64
+          path: dist
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_TAG: ${{ needs.build.outputs.version }}
+        shell: bash
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          release_args=()
+          if [[ "$VERSION_TAG" == *-* ]]; then
+            release_args+=(--prerelease)
+          fi
+          release_url=$(gh release create "$VERSION_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "LanCam $VERSION_TAG" --generate-notes "${release_args[@]}" \
+            LanCam-Windows-x64-Portable.zip LanCam-Windows-x64-Setup.exe SHA256SUMS.txt)
+          printf '[%s](%s)\n' "LanCam $VERSION_TAG" "$release_url" >> "$GITHUB_STEP_SUMMARY"

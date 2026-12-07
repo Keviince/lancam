@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f1eb">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' wss:; media-src 'self' blob:; base-uri 'none'; form-action 'none'">
+  <title>LanCam 移动相机</title>
+  <link rel="stylesheet" href="./style.css?v=2">
+  <script src="./signal.js" defer></script>
+  <script src="./phone.js?v=2" defer></script>
+</head>
+<body class="phone-page">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand"><span class="brandmark" aria-hidden="true"></span><span>LanCam</span></div>
+      <span id="indicator" class="status" data-state="empty">待机</span>
+    </div>
+  </header>
+  <main class="shell phone workspace">
+    <div class="workspace-heading">
+      <h1>共享相机<span class="title-dot" aria-hidden="true">.</span></h1>
+      <p id="message" role="status">共享时请保持页面在前台。</p>
+    </div>
+    <div class="phone-layout">
+      <section class="card monitor" aria-label="相机预览">
+        <div class="view">
+          <video id="preview" autoplay muted playsinline aria-label="相机预览"></video>
+          <span id="view-message" class="view-placeholder">开始共享后显示画面</span>
+          <span class="view-guides" aria-hidden="true"></span>
+          <output id="live-stats" class="mono"></output>
+        </div>
+        <div class="orientation-controls">
+          <div class="orientation-fields">
+            <div class="rotation-control">
+              <label for="rotation">旋转</label>
+              <select id="rotation">
+                <option value="0">0° · 原方向</option>
+                <option value="90">向右转 90°</option>
+                <option value="180">倒转 180°</option>
+                <option value="270">向左转 90°</option>
+              </select>
+            </div>
+            <label class="mirror-control"><input id="mirror" type="checkbox">水平镜像</label>
+          </div>
+          <p id="orientation-status" class="muted field-help" role="status"></p>
+        </div>
+      </section>
+      <form class="card settings" aria-label="共享设置">
+        <div class="settings-body" id="capture-settings">
+          <div class="phone-fields capture-fields">
+            <div class="phone-channel"><label for="slot">电脑通道</label><select id="slot" required></select></div>
+            <div><label for="camera">镜头</label><select id="camera">
+                <option value="environment">后置相机</option><option value="user">前置相机</option>
+              </select></div>
+            <div><label for="quality">画质</label><select id="quality">
+                <option value="1080-30">1080p · 30 fps</option>
+                <option value="1080-60">1080p · 60 fps</option>
+                <option value="720-60">720p · 60 fps</option>
+                <option value="720-30">720p · 30 fps</option>
+                <option value="1440-30">1440p · 30 fps</option>
+                <option value="1440-60">1440p · 60 fps</option>
+                <option value="2160-30">4K · 30 fps</option>
+                <option value="2160-60">4K · 60 fps</option>
+              </select></div>
+          </div>
+        </div>
+        <p id="capture-summary" class="capture-summary muted" hidden></p>
+        <div class="capture-actions">
+          <button id="start" class="primary full" type="submit" disabled>开始共享 <span aria-hidden="true">↗</span></button>
+          <button id="stop" class="secondary full stop" type="button" hidden>停止共享 <span aria-hidden="true">■</span></button>
+        </div>
+        <details id="capture-details" class="capture-details">
+          <summary>编码和设备名称</summary>
+          <div class="phone-fields">
+            <div class="phone-codec">
+              <label for="codec">编码</label>
+              <select id="codec" disabled></select>
+              <p id="codec-tip" class="muted field-help"></p>
+            </div>
+            <div class="phone-label">
+              <label for="label">设备名称 <span class="muted">（选填）</span></label>
+              <input id="label" autocomplete="off" maxlength="48" placeholder="例如 主机位">
+            </div>
+          </div>
+        </details>
+      </form>
+    </div>
+  </main>
+</body>
+</html>

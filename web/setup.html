@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f1eb">
+  <title>LanCam 首次配对</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/setup.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><div class="topbar-inner"><div class="brand"><span class="brandmark" aria-hidden="true"></span><span>LanCam</span></div></div></header>
+  <main class="shell narrow">
+    <div class="intro">
+      <h1>首次配对<span class="title-dot" aria-hidden="true">.</span></h1>
+      <p>信任这台电脑的局域网证书后，浏览器才能打开相机。</p>
+    </div>
+    <section class="card setup">
+      <div class="card-head"><h2>安装局域网证书</h2></div>
+      <div class="setup-body">
+        <p>请先核对电脑控制台里的证书指纹，再安装这台电脑上的证书。</p>
+        <p id="fingerprint" class="mono fingerprint" aria-label="SHA-256 指纹"></p>
+        <details id="apple-setup" name="platform" open>
+          <summary>iPhone / iPad</summary>
+          <a href="/LanCam.mobileconfig" class="secondary full">下载 iPhone / iPad 描述文件</a>
+          <p>用 Safari 下载。前往「设置 → 通用 → VPN 与设备管理」安装描述文件，然后在「设置 → 通用 → 关于本机 → 证书信任设置」为 LanCam Local CA 启用完全信任。</p>
+        </details>
+        <details id="android-setup" name="platform">
+          <summary>Android</summary>
+          <a href="/LanCam-CA.cer" class="secondary full">下载 Android CA 证书</a>
+          <p>前往系统「设置」，搜索「安装证书」或「加密与凭据」，选择「CA 证书」，再选择下载的 LanCam-CA.cer。菜单名称因手机而异。</p>
+        </details>
+        <a id="continue" class="primary full" hidden>进入相机页面 <span aria-hidden="true">↗</span></a>
+        <p id="setup-status" role="status"></p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

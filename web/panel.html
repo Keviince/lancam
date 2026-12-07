@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f1eb">
+  <title>LanCam 控制台</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/panel.js" defer></script>
+</head>
+<body class="console-page">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand"><span class="brandmark" aria-hidden="true"></span><span>LanCam</span></div>
+      <button id="exit" class="quiet" type="button" disabled>退出程序</button>
+    </div>
+  </header>
+  <main class="shell console workspace">
+    <div class="workspace-heading">
+      <h1>无线摄像头<span class="title-dot" aria-hidden="true">.</span></h1>
+      <p id="summary" role="status">正在连接本机服务…</p>
+    </div>
+    <div id="workspace-tabs" class="workspace-tabs" role="tablist" aria-label="控制台" hidden>
+      <button type="button" id="preview-tab" role="tab" aria-controls="preview-panel" aria-selected="true">预览</button>
+      <button type="button" id="pairing-tab" role="tab" aria-controls="pairing" aria-selected="false" tabindex="-1">配对</button>
+      <button type="button" id="channels-tab" role="tab" aria-controls="cameras" aria-selected="false" tabindex="-1">通道</button>
+    </div>
+    <div class="columns">
+      <section id="preview-panel" class="card monitor" aria-labelledby="preview-title">
+        <div class="preview-heading card-head">
+          <h2 id="preview-title">实时预览</h2>
+          <select id="preview-slot" aria-label="预览通道" disabled>
+            <option value="">暂无可预览通道</option>
+          </select>
+        </div>
+        <div class="view desktop-view">
+          <img id="preview-image" alt="所选虚拟摄像头的实时画面" hidden>
+          <p id="preview-placeholder" class="view-placeholder" role="status">扫码连接后显示画面</p>
+          <span class="view-guides" aria-hidden="true"></span>
+        </div>
+        <div class="orientation-controls desktop-orientation">
+          <div class="orientation-fields">
+            <div class="rotation-control">
+              <label for="preview-rotation">旋转</label>
+              <select id="preview-rotation" disabled>
+                <option value="0">0° · 原方向</option>
+                <option value="90">向右转 90°</option>
+                <option value="180">倒转 180°</option>
+                <option value="270">向左转 90°</option>
+              </select>
+            </div>
+            <label class="mirror-control"><input id="preview-mirror" type="checkbox" disabled>水平镜像</label>
+          </div>
+          <p id="preview-orientation-status" class="field-help error" role="status"></p>
+        </div>
+      </section>
+      <section class="card pair" id="pairing" aria-labelledby="pair-title">
+        <div class="card-head"><h2 id="pair-title">配对设备</h2></div>
+        <div class="pair-body">
+          <div class="tabs" role="group" aria-label="配对方式">
+            <button id="public-pair" type="button" aria-pressed="true">HTTPS 配对</button>
+            <button id="local-pair" type="button" aria-pressed="false">本地备用</button>
+          </div>
+          <div id="local-settings" hidden>
+            <label for="adapter">局域网地址</label>
+            <select id="adapter" disabled></select>
+            <div class="tabs" role="group" aria-label="本地二维码用途">
+              <button id="first" type="button" aria-pressed="true">首次配置</button>
+              <button id="direct" type="button" aria-pressed="false">直接连接</button>
+            </div>
+          </div>
+          <div class="qr-area" id="qr-area" hidden><img id="qr" alt="设备配对二维码" width="256" height="256"></div>
+          <p id="pair-help" class="muted" role="status">正在读取 HTTPS 配对设置…</p>
+          <button id="copy" class="secondary full" type="button" disabled>复制配对链接</button>
+          <p id="copy-status" class="field-help" role="status"></p>
+          <input id="pair-link" type="text" aria-label="配对链接" readonly hidden>
+          <details id="online-settings" hidden>
+            <summary>HTTPS 配对设置</summary>
+            <form id="online-form">
+              <label for="online-signal">信令服务地址</label>
+              <input id="online-signal" type="url" placeholder="https://signal.example.com" required>
+              <label for="online-key">配对密钥</label>
+              <input id="online-key" type="password" autocomplete="off" maxlength="64" spellcheck="false">
+              <p id="online-form-note" class="muted" role="status"></p>
+              <div class="action-row">
+                <button id="online-save" class="primary" type="submit">保存并连接</button>
+                <button id="online-disable" class="quiet" type="button" disabled>关闭 HTTPS 配对</button>
+              </div>
+            </form>
+          </details>
+          <details id="local-certificate" hidden>
+            <summary>证书指纹与端口</summary>
+            <p id="fingerprint" class="mono fingerprint"></p>
+            <p id="ports" class="mono"></p>
+          </details>
+        </div>
+      </section>
+      <section id="cameras" class="card channels" aria-labelledby="channels-title">
+        <div class="card-head"><h2 id="channels-title">虚拟摄像头</h2><span class="channel-count"><span id="count" class="counter"></span> 路直播</span></div>
+        <div id="slots" class="slots"></div>
+        <details class="channel-settings">
+          <summary>通道数量设置</summary>
+          <form id="slot-count-form">
+            <label for="slot-count">通道总数</label>
+            <div class="slot-count-actions">
+              <select id="slot-count" aria-describedby="slot-count-note" disabled></select>
+              <button id="save-slot-count" type="submit" disabled>保存</button>
+            </div>
+            <p id="slot-count-note" class="muted field-help" role="status">退出并重新打开 LanCam 后生效。</p>
+          </form>
+        </details>
+        <details class="codec-settings">
+          <summary>视频编码设置</summary>
+          <label for="codec-policy">新连接的视频编码</label>
+          <select id="codec-policy" disabled></select>
+          <p id="codec-note" class="muted field-help" role="status">切换后对下一次共享生效。</p>
+        </details>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
